@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>습관 트래커</title>
+<style>
+  :root {
+    --bg: #f3f5f3;
+    --card: #ffffff;
+    --text: #2c322d;
+    --text-dim: #8b968f;
+    --border: #e6e9e4;
+    --accent: #4f9d6e;
+    --accent-light: #e6f3ea;
+    --accent-dark: #3f8159;
+    --gauge: #4f9d6e;
+    --gauge-track: rgba(79, 157, 110, 0.16);
+    --danger: #c97b7b;
+    --shadow: 0 1px 2px rgba(28, 32, 29, 0.04), 0 10px 30px rgba(28, 32, 29, 0.05);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+    color: var(--text);
+    padding: 40px 20px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 920px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 24px;
+    letter-spacing: -0.02em;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 860px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .left-col,
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .add-form {
+    display: flex;
+    gap: 8px;
+  }
+
+  .add-form input {
+    flex: 1;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    font-size: 15px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .add-form input:focus {
+    border-color: var(--accent);
+  }
+
+  .add-form button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .add-form button:hover {
+    background: var(--accent-dark);
+  }
+
+  .habit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .habit-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .habit-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .habit-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .delete-btn {
+    border: none;
+    background: none;
+    color: var(--text-dim);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+
+  .delete-btn:hover {
+    color: var(--danger);
+    background: rgba(201, 123, 123, 0.1);
+  }
+
+  .days {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .day-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .day-circle {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: transparent;
+    font-size: 14px;
+    transition: all 0.15s ease;
+  }
+
+  .day-circle:hover {
+    border-color: var(--accent);
+  }
+
+  .day-circle.done {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .day-circle.is-today {
+    box-shadow: 0 0 0 3px var(--accent-light);
+  }
+
+  .rate-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .rate-text {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .rate-text strong {
+    color: var(--gauge);
+    font-weight: 700;
+  }
+
+  .gauge {
+    flex: 1;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--gauge-track);
+    overflow: hidden;
+  }
+
+  .gauge-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--gauge);
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .calendar-card,
+  .date-detail-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+
+  .calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .calendar-title {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .cal-nav {
+    border: none;
+    background: var(--bg);
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--text-dim);
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+  }
+
+  .cal-nav:hover {
+    background: var(--accent-light);
+    color: var(--accent-dark);
+  }
+
+  .calendar-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin-bottom: 6px;
+  }
+
+  .calendar-weekdays span {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+
+  .calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+
+  .cal-day {
+    border: none;
+    background: none;
+    border-radius: 10px;
+    padding: 6px 2px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: var(--text);
+    transition: background 0.15s ease;
+  }
+
+  .cal-day.empty {
+    cursor: default;
+  }
+
+  .cal-day:not(.empty):hover {
+    background: var(--accent-light);
+  }
+
+  .cal-day-num {
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .cal-day.is-today .cal-day-num {
+    color: var(--accent-dark);
+    font-weight: 700;
+  }
+
+  .cal-day.is-selected {
+    background: var(--accent);
+  }
+
+  .cal-day.is-selected .cal-day-num {
+    color: #fff;
+  }
+
+  .cal-day-bar {
+    width: 18px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .cal-day.is-selected .cal-day-bar {
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  .cal-day-bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+
+  .cal-day.is-selected .cal-day-bar-fill {
+    background: #fff;
+  }
+
+  .date-detail-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .date-detail-header {
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .today-badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--accent-dark);
+    background: var(--accent-light);
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+
+  .date-habit-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: none;
+    background: none;
+    padding: 6px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    transition: background 0.15s ease;
+  }
+
+  .date-habit-row:hover {
+    background: var(--bg);
+  }
+
+  .date-habit-circle {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: transparent;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+  }
+
+  .date-habit-row.done .date-habit-circle {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .date-habit-name {
+    font-size: 13.5px;
+    color: var(--text);
+  }
+
+  .date-habit-row.done .date-habit-name {
+    color: var(--text-dim);
+    text-decoration: line-through;
+  }
+
+  .empty-state {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 14px;
+    padding: 30px 0;
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <h1>습관 트래커</h1>
+
+    <div class="layout">
+      <div class="left-col">
+        <form class="add-form" id="addForm">
+          <input type="text" id="habitInput" placeholder="새 습관 추가" maxlength="40" autocomplete="off" />
+          <button type="submit">추가</button>
+        </form>
+
+        <div class="habit-list" id="habitList"></div>
+      </div>
+
+      <div class="right-col">
+        <div class="calendar-card">
+          <div class="calendar-header">
+            <button class="cal-nav" data-dir="-1">&lsaquo;</button>
+            <span class="calendar-title" id="calendarTitle"></span>
+            <button class="cal-nav" data-dir="1">&rsaquo;</button>
+          </div>
+          <div class="calendar-weekdays">
+            <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
+          </div>
+          <div class="calendar-grid" id="calendarGrid"></div>
+        </div>
+
+        <div class="date-detail-card">
+          <div class="date-detail-header" id="dateDetailHeader"></div>
+          <div id="dateDetailList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAY_LABELS = ['월', '화', '수', '목', '금', '토', '일'];
+    const WEEKDAY_KR = ['일', '월', '화', '수', '목', '금', '토'];
+    const STORAGE_KEY = 'habit-tracker-data';
+
+    const addForm = document.getElementById('addForm');
+    const habitInput = document.getElementById('habitInput');
+    const habitList = document.getElementById('habitList');
+    const calendarTitle = document.getElementById('calendarTitle');
+    const calendarGrid = document.getElementById('calendarGrid');
+    const dateDetailHeader = document.getElementById('dateDetailHeader');
+    const dateDetailList = document.getElementById('dateDetailList');
+
+    function pad(n) {
+      return n.toString().padStart(2, '0');
+    }
+
+    function formatDateStr(d) {
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function todayStr() {
+      return formatDateStr(new Date());
+    }
+
+    function parseDateStr(s) {
+      const [y, m, d] = s.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function getMonday(date) {
+      const d = new Date(date);
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      d.setHours(0, 0, 0, 0);
+      return d;
+    }
+
+    function getCurrentWeekDates() {
+      const monday = getMonday(new Date());
+      return Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+        return d;
+      });
+    }
+
+    function startOfMonth(date) {
+      return new Date(date.getFullYear(), date.getMonth(), 1);
+    }
+
+    function loadHabits() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        const weekDates = getCurrentWeekDates();
+        return parsed.map(h => {
+          if (h.completions) return h;
+          const completions = {};
+          if (Array.isArray(h.days)) {
+            h.days.forEach((done, i) => {
+              if (done) completions[formatDateStr(weekDates[i])] = true;
+            });
+          }
+          return { id: h.id, name: h.name, completions };
+        });
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHabits() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+    }
+
+    function weeklyRate(habit, weekDates) {
+      const completed = weekDates.filter(d => habit.completions[formatDateStr(d)]).length;
+      return Math.round((completed / 7) * 100);
+    }
+
+    let habits = loadHabits();
+    let calendarMonth = startOfMonth(new Date());
+    let selectedDate = todayStr();
+
+    function renderHabitList() {
+      if (habits.length === 0) {
+        habitList.innerHTML = '<div class="empty-state">아직 등록된 습관이 없어요. 위에서 추가해보세요.</div>';
+        return;
+      }
+
+      const weekDates = getCurrentWeekDates();
+      const todayD = todayStr();
+
+      habitList.innerHTML = habits.map(habit => {
+        const rate = weeklyRate(habit, weekDates);
+        return `
+          <div class="habit-card" data-id="${habit.id}">
+            <div class="habit-top">
+              <span class="habit-name"></span>
+              <button class="delete-btn" data-action="delete" data-id="${habit.id}" title="삭제">&times;</button>
+            </div>
+            <div class="days">
+              ${weekDates.map((d, i) => {
+                const dateStr = formatDateStr(d);
+                const done = !!habit.completions[dateStr];
+                const isToday = dateStr === todayD;
+                return `
+                  <div class="day">
+                    <span class="day-label">${DAY_LABELS[i]}</span>
+                    <button class="day-circle ${done ? 'done' : ''} ${isToday ? 'is-today' : ''}" data-action="toggle" data-id="${habit.id}" data-date="${dateStr}">${done ? '✓' : ''}</button>
+                  </div>`;
+              }).join('')}
+            </div>
+            <div class="rate-row">
+              <span class="rate-text">이번 주 달성률 <strong>${rate}%</strong></span>
+              <div class="gauge"><div class="gauge-fill" style="width:${rate}%"></div></div>
+            </div>
+          </div>`;
+      }).join('');
+
+      habitList.querySelectorAll('.habit-name').forEach((el, idx) => {
+        el.textContent = habits[idx].name;
+      });
+    }
+
+    function renderCalendar() {
+      const year = calendarMonth.getFullYear();
+      const month = calendarMonth.getMonth();
+      calendarTitle.textContent = `${year}년 ${month + 1}월`;
+
+      const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayD = todayStr();
+
+      let html = '';
+      for (let i = 0; i < firstWeekday; i++) {
+        html += '<div class="cal-day empty"></div>';
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = formatDateStr(new Date(year, month, day));
+        const ratio = habits.length ? habits.filter(h => h.completions[dateStr]).length / habits.length : 0;
+        const isToday = dateStr === todayD;
+        const isSelected = dateStr === selectedDate;
+        html += `
+          <button class="cal-day ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}" data-date="${dateStr}">
+            <span class="cal-day-num">${day}</span>
+            <span class="cal-day-bar"><span class="cal-day-bar-fill" style="width:${ratio * 100}%"></span></span>
+          </button>`;
+      }
+
+      calendarGrid.innerHTML = html;
+    }
+
+    function renderDateDetail() {
+      const dateObj = parseDateStr(selectedDate);
+      const label = `${dateObj.getFullYear()}년 ${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 (${WEEKDAY_KR[dateObj.getDay()]})`;
+      const isToday = selectedDate === todayStr();
+
+      dateDetailHeader.innerHTML = `<span>${label}</span>${isToday ? '<span class="today-badge">오늘</span>' : ''}`;
+
+      if (habits.length === 0) {
+        dateDetailList.innerHTML = '<div class="empty-state">습관을 추가해보세요.</div>';
+        return;
+      }
+
+      dateDetailList.innerHTML = habits.map(h => {
+        const done = !!h.completions[selectedDate];
+        return `
+          <button class="date-habit-row ${done ? 'done' : ''}" data-action="toggle-date" data-id="${h.id}">
+            <span class="date-habit-circle">${done ? '✓' : ''}</span>
+            <span class="date-habit-name"></span>
+          </button>`;
+      }).join('');
+
+      dateDetailList.querySelectorAll('.date-habit-name').forEach((el, idx) => {
+        el.textContent = habits[idx].name;
+      });
+    }
+
+    function renderAll() {
+      renderHabitList();
+      renderCalendar();
+      renderDateDetail();
+    }
+
+    function toggleCompletion(habitId, dateStr) {
+      const habit = habits.find(h => h.id === habitId);
+      if (!habit) return;
+
+      habit.completions[dateStr] = !habit.completions[dateStr];
+      saveHabits();
+
+      const done = !!habit.completions[dateStr];
+      const rate = weeklyRate(habit, getCurrentWeekDates());
+
+      const circleBtn = habitList.querySelector(`.day-circle[data-id="${habitId}"][data-date="${dateStr}"]`);
+      if (circleBtn) {
+        circleBtn.classList.toggle('done', done);
+        circleBtn.textContent = done ? '✓' : '';
+      }
+
+      const card = habitList.querySelector(`.habit-card[data-id="${habitId}"]`);
+      if (card) {
+        const rateStrong = card.querySelector('.rate-text strong');
+        const gaugeFill = card.querySelector('.gauge-fill');
+        if (rateStrong) rateStrong.textContent = `${rate}%`;
+        if (gaugeFill) gaugeFill.style.width = `${rate}%`;
+      }
+
+      const calCell = calendarGrid.querySelector(`.cal-day[data-date="${dateStr}"]`);
+      if (calCell) {
+        const ratio = habits.length ? habits.filter(h => h.completions[dateStr]).length / habits.length : 0;
+        const barFill = calCell.querySelector('.cal-day-bar-fill');
+        if (barFill) barFill.style.width = `${ratio * 100}%`;
+      }
+
+      if (dateStr === selectedDate) {
+        const row = dateDetailList.querySelector(`.date-habit-row[data-id="${habitId}"]`);
+        if (row) {
+          row.classList.toggle('done', done);
+          const circle = row.querySelector('.date-habit-circle');
+          if (circle) circle.textContent = done ? '✓' : '';
+        }
+      }
+    }
+
+    addForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = habitInput.value.trim();
+      if (!name) return;
+
+      habits.push({
+        id: Date.now().toString(),
+        name,
+        completions: {}
+      });
+
+      habitInput.value = '';
+      saveHabits();
+      renderAll();
+    });
+
+    habitList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+
+      const { action, id } = btn.dataset;
+
+      if (action === 'toggle') {
+        toggleCompletion(id, btn.dataset.date);
+      } else if (action === 'delete') {
+        habits = habits.filter(h => h.id !== id);
+        saveHabits();
+        renderAll();
+      }
+    });
+
+    calendarGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.cal-day:not(.empty)');
+      if (!btn) return;
+      selectedDate = btn.dataset.date;
+      renderCalendar();
+      renderDateDetail();
+    });
+
+    document.querySelectorAll('.cal-nav').forEach(btn => {
+      btn.addEventListener('click', () => {
+        calendarMonth.setMonth(calendarMonth.getMonth() + Number(btn.dataset.dir));
+        renderCalendar();
+      });
+    });
+
+    dateDetailList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action="toggle-date"]');
+      if (!btn) return;
+      toggleCompletion(btn.dataset.id, selectedDate);
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

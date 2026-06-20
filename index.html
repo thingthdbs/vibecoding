@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>포모도로 타이머</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --text: #f2f3f5;
+    --text-dim: #a6abb5;
+    --accent: #ff6b5e;
+    --break: #5ec9b8;
+    --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+    --glass-border: rgba(255, 255, 255, 0.22);
+    --ring-bg: rgba(255, 255, 255, 0.12);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+    color: var(--text);
+    padding: 24px;
+  }
+
+  /* 배경에 떠다니는 컬러 블롭 (liquid glass의 빛 굴절 느낌) */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: 0.55;
+    mix-blend-mode: screen;
+    will-change: transform;
+    z-index: 0;
+  }
+
+  .blob-1 {
+    width: 420px;
+    height: 420px;
+    top: -140px;
+    left: -120px;
+    background: var(--accent);
+    animation: float1 16s ease-in-out infinite;
+  }
+
+  .blob-2 {
+    width: 460px;
+    height: 460px;
+    bottom: -160px;
+    right: -140px;
+    background: var(--break);
+    animation: float2 20s ease-in-out infinite;
+  }
+
+  .blob-3 {
+    width: 320px;
+    height: 320px;
+    top: 45%;
+    left: 65%;
+    background: #7c5cff;
+    opacity: 0.35;
+    animation: float3 22s ease-in-out infinite;
+  }
+
+  @keyframes float1 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(60px, 40px) scale(1.1); }
+  }
+
+  @keyframes float2 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-50px, -30px) scale(1.08); }
+  }
+
+  @keyframes float3 {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-40px, 30px) scale(0.92); }
+  }
+
+  .card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 32px;
+    padding: 40px 32px;
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    box-shadow:
+      0 20px 60px rgba(0, 0, 0, 0.5),
+      inset 0 1px 1px rgba(255, 255, 255, 0.35),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+    text-align: center;
+    transition: box-shadow 0.4s ease;
+  }
+
+  .icon-btn {
+    position: absolute;
+    top: 22px;
+    right: 22px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
+    color: var(--text-dim);
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: var(--text);
+    transform: rotate(25deg);
+  }
+
+  .settings-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    overflow: hidden;
+    transition: grid-template-rows 0.32s ease, opacity 0.28s ease, margin-bottom 0.32s ease;
+    margin-bottom: 0;
+    text-align: left;
+  }
+
+  .settings-panel.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-bottom: 24px;
+  }
+
+  .settings-inner {
+    min-height: 0;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 18px;
+    padding: 18px;
+    backdrop-filter: blur(14px);
+  }
+
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .settings-row label {
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .settings-row input {
+    width: 64px;
+    text-align: center;
+    padding: 8px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .settings-row input:focus {
+    border-color: var(--accent);
+  }
+
+  .settings-apply {
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px 0;
+  }
+
+  .mode-switch {
+    display: inline-flex;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    border-radius: 999px;
+    padding: 4px;
+    margin-bottom: 32px;
+    gap: 4px;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+
+  .mode-btn.active {
+    background: var(--accent);
+    color: #1a0f0d;
+    box-shadow: 0 4px 14px rgba(255, 107, 94, 0.4);
+  }
+
+  body[data-phase="break"] .mode-btn.active {
+    background: var(--break);
+    color: #0c1f1c;
+    box-shadow: 0 4px 14px rgba(94, 201, 184, 0.4);
+  }
+
+  .ring-wrap {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin: 0 auto 32px;
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 10;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 10;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 8px rgba(255, 107, 94, 0.55));
+    transition: stroke-dashoffset 0.3s linear, stroke 0.4s ease, filter 0.4s ease;
+  }
+
+  body[data-phase="break"] .ring-progress {
+    stroke: var(--break);
+    filter: drop-shadow(0 0 8px rgba(94, 201, 184, 0.55));
+  }
+
+  .time-display {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .time {
+    font-size: 56px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+  }
+
+  .phase-label {
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  body[data-phase="break"] .phase-label {
+    color: var(--break);
+  }
+
+  .progress-bar-outer {
+    width: 100%;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+
+  .progress-bar-inner {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), #ff8a7f);
+    border-radius: 999px;
+    transition: width 0.3s linear, background 0.4s ease;
+  }
+
+  body[data-phase="break"] .progress-bar-inner {
+    background: linear-gradient(90deg, var(--break), #7fe0d1);
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 16px;
+    padding: 14px 0;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease, background 0.2s ease;
+  }
+
+  .btn:active {
+    transform: scale(0.96);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #1a0f0d;
+    box-shadow: 0 8px 20px rgba(255, 107, 94, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  }
+
+  body[data-phase="break"] .btn-primary {
+    background: var(--break);
+    color: #0c1f1c;
+    box-shadow: 0 8px 20px rgba(94, 201, 184, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  }
+
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(12px);
+    color: var(--text);
+  }
+
+  .btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .cycle-count {
+    margin-top: 24px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .cycle-count strong {
+    color: var(--text);
+  }
+</style>
+</head>
+<body data-phase="focus">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <div class="card">
+    <button class="icon-btn" id="settingsBtn" type="button" aria-label="설정">⚙</button>
+
+    <div class="settings-panel" id="settingsPanel">
+      <div class="settings-inner">
+        <div class="settings-row">
+          <label for="focusInput">집중 시간 (분)</label>
+          <input type="number" id="focusInput" min="1" max="120" value="25">
+        </div>
+        <div class="settings-row">
+          <label for="breakInput">휴식 시간 (분)</label>
+          <input type="number" id="breakInput" min="1" max="60" value="5">
+        </div>
+        <button class="btn btn-primary settings-apply" id="applySettingsBtn" type="button">적용</button>
+      </div>
+    </div>
+
+    <div class="mode-switch">
+      <button class="mode-btn active" id="focusModeBtn" type="button">집중</button>
+      <button class="mode-btn" id="breakModeBtn" type="button">휴식</button>
+    </div>
+
+    <div class="ring-wrap">
+      <svg viewBox="0 0 260 260">
+        <circle class="ring-bg" cx="130" cy="130" r="115"></circle>
+        <circle class="ring-progress" id="ringProgress" cx="130" cy="130" r="115"></circle>
+      </svg>
+      <div class="time-display">
+        <div class="time" id="timeText">25:00</div>
+        <div class="phase-label" id="phaseLabel">FOCUS</div>
+      </div>
+    </div>
+
+    <div class="progress-bar-outer">
+      <div class="progress-bar-inner" id="progressBar"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-secondary" id="resetBtn" type="button">리셋</button>
+      <button class="btn btn-primary" id="startBtn" type="button">시작</button>
+    </div>
+
+    <div class="cycle-count">완료한 집중 세션: <strong id="cycleCount">0</strong></div>
+  </div>
+
+<script>
+  let FOCUS_TIME = 25 * 60;
+  let BREAK_TIME = 5 * 60;
+  const RADIUS = 115;
+  const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+  const timeText = document.getElementById('timeText');
+  const phaseLabel = document.getElementById('phaseLabel');
+  const ringProgress = document.getElementById('ringProgress');
+  const progressBar = document.getElementById('progressBar');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const focusModeBtn = document.getElementById('focusModeBtn');
+  const breakModeBtn = document.getElementById('breakModeBtn');
+  const cycleCount = document.getElementById('cycleCount');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsPanel = document.getElementById('settingsPanel');
+  const focusInput = document.getElementById('focusInput');
+  const breakInput = document.getElementById('breakInput');
+  const applySettingsBtn = document.getElementById('applySettingsBtn');
+
+  ringProgress.style.strokeDasharray = `${CIRCUMFERENCE}`;
+  ringProgress.style.strokeDashoffset = `0`;
+
+  let phase = 'focus';
+  let totalTime = FOCUS_TIME;
+  let remaining = FOCUS_TIME;
+  let timerId = null;
+  let running = false;
+  let completedSessions = 0;
+
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+    const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function render() {
+    timeText.textContent = formatTime(remaining);
+    const ratio = remaining / totalTime;
+    ringProgress.style.strokeDashoffset = `${CIRCUMFERENCE * (1 - ratio)}`;
+    progressBar.style.width = `${(1 - ratio) * 100}%`;
+    phaseLabel.textContent = phase === 'focus' ? 'FOCUS' : 'BREAK';
+    cycleCount.textContent = completedSessions;
+  }
+
+  function setPhase(newPhase, resetRunning = true) {
+    phase = newPhase;
+    totalTime = phase === 'focus' ? FOCUS_TIME : BREAK_TIME;
+    remaining = totalTime;
+    document.body.dataset.phase = phase;
+    focusModeBtn.classList.toggle('active', phase === 'focus');
+    breakModeBtn.classList.toggle('active', phase === 'break');
+    if (resetRunning) {
+      stop();
+    }
+    render();
+  }
+
+  function tick() {
+    remaining -= 1;
+    if (remaining <= 0) {
+      remaining = 0;
+      render();
+      if (phase === 'focus') {
+        completedSessions += 1;
+      }
+      stop();
+      setPhase(phase === 'focus' ? 'break' : 'focus', false);
+      return;
+    }
+    render();
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    startBtn.textContent = '정지';
+    timerId = setInterval(tick, 1000);
+  }
+
+  function stop() {
+    running = false;
+    startBtn.textContent = '시작';
+    if (timerId) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  }
+
+  function toggleStart() {
+    if (running) {
+      stop();
+    } else {
+      start();
+    }
+  }
+
+  function reset() {
+    stop();
+    remaining = totalTime;
+    render();
+  }
+
+  function applySettings() {
+    const focusMin = Math.min(120, Math.max(1, parseInt(focusInput.value, 10) || 25));
+    const breakMin = Math.min(60, Math.max(1, parseInt(breakInput.value, 10) || 5));
+    focusInput.value = focusMin;
+    breakInput.value = breakMin;
+    FOCUS_TIME = focusMin * 60;
+    BREAK_TIME = breakMin * 60;
+    settingsPanel.classList.remove('open');
+    setPhase(phase);
+  }
+
+  startBtn.addEventListener('click', toggleStart);
+  resetBtn.addEventListener('click', reset);
+  focusModeBtn.addEventListener('click', () => setPhase('focus'));
+  breakModeBtn.addEventListener('click', () => setPhase('break'));
+  settingsBtn.addEventListener('click', () => settingsPanel.classList.toggle('open'));
+  applySettingsBtn.addEventListener('click', applySettings);
+
+  render();
+</script>
+</body>
+</html>
